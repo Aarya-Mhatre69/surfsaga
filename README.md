@@ -15,9 +15,12 @@ There is no game engine and there are no asset files. The wave, sky, cliffs, sur
 | Key | On the wave | In the air |
 | --- | --- | --- |
 | A / D or arrows | Carve | Spin |
-| W | Pump for speed | Front flip |
-| S | Stall | Back flip |
-| Space | Drag a hand in the barrel | Grab |
+| W | Pump for speed, best on the way down | Front flip |
+| S | Slow down, or slide the tail in a turn | Back flip |
+| Space | Hold to load up, let go to jump | Kickflip |
+| E or Shift | | Grab, which also spins you faster |
+
+Let go of everything and the board settles back down the line. Hold a jump into the lip for the biggest airs. Under the lip there is no room to jump, so the same move shoots you forward instead.
 
 | Key | Anywhere |
 | --- | --- |
@@ -25,11 +28,12 @@ There is no game engine and there are no asset files. The wave, sky, cliffs, sur
 | M | Music on or off |
 | P or Esc | Pause |
 
-**On a phone:** hold to pump, drag sideways to carve and spin, drag up to grab, drag down to stall or backflip, and tap with two fingers for zen mode.
+**On a phone:** hold to pump and drag sideways to carve and spin. Drag up to jump, and keep holding up to grab. Drag down to slow or backflip. Tap with two fingers for zen mode.
 
 ## Trick shots
 
 - **Slow motion** starts at the top of a big spin or flip.
+- **Kickflips** stack: fit in two or three before you land. Land mid flip and you fall.
 - **Rodeo and Misty** are a spin and a flip in the same air.
 - **Over the barrel**: fly over a part of the wave that is already breaking.
 - **Barrel to air**: ride out of the barrel and launch straight away.

@@ -97,15 +97,15 @@ function pose(M, s) {   // s: crouch, twist, bend, grab, arms, sway, look, tumbl
   boneMat(M, 0, J.pelvis, J.spine, [0, 0, 1], pel, spine, face); boneMat(M, 1, J.spine, J.chest, [0, 0, 1], spine, chest, lerp3(face, fwd, .5)); boneMat(M, 2, J.chest, J.neck, [0, 0, 1], chest, neck, fwd);
   boneMat(M, 3, J.head, J.top, [0, 0, 1], head, add(head, hUp, .2), look);
   const pl = norm(cross(pUp, face));
-  [[1, .4, 10], [-1, -.44, 13]].forEach(([sd, fz, bi]) => {
+  [[1, .33, 10], [-1, -.40, 13]].forEach(([sd, fz, bi]) => {
     const hip = add(add(pel, pl, sd * .095), pUp, -.03), n = sd > 0 ? 'L' : 'R', foot = [.01, .155, fz];
     const [k, an] = ik(hip, foot, .42, .41, norm([-1, .1, sd * .42 - .1]));
     boneMat(M, bi, J['hi' + n], J['kn' + n], [0, 0, 1], hip, k, [-1, .3, sd * .3]); boneMat(M, bi + 1, J['kn' + n], J['an' + n], [0, 0, 1], k, an, [-1, .3, sd * .3]);
     boneMat(M, bi + 2, J['an' + n], J['to' + n], [0, 1, 0], an, add(an, norm([-.92, -.33, sd * .28 + .1]), .18), [0, 1, 0]);
   });
-  const w = Math.sin(t * 2.3) * .05, tgtL = at(chest, .52 + .04 * s.arms, .16 + .3 * s.arms + w, .22 - .1 * s.arms), tgtR = at(chest, -.55, .1 + .42 * s.arms - w, .02 + s.sway * .1);
-  const grab = [-.27, .1, -.02], rail = [.27, .12, .1];
-  [[1, 'L', 4, tgtL], [-1, 'R', 7, lerp3(tgtR, grab, s.grab)]].forEach(([sd, n, bi, tg]) => {
+  const w = Math.sin(t * 2.3) * .05, tgtL = at(chest, .43 + .10 * s.arms, .02 + .34 * s.arms + w, .27 - .1 * s.arms), tgtR = at(chest, -.47 - .06 * s.arms, .0 + .44 * s.arms - w, .06 + s.sway * .1);
+  const grab = [-.27, .1, -.02], dr = s.drag || 0, low = Math.abs(dr) * .8;                 // inside hand skims the water
+  [[1, 'L', 4, lerp3(tgtL, [-.95, .22, .42], dr < 0 ? low : 0)], [-1, 'R', 7, lerp3(lerp3(tgtR, [.8, .3, -.55], dr > 0 ? low : 0), grab, s.grab)]].forEach(([sd, n, bi, tg]) => {
     const sh = at(chest, sd * .185, .13, -.01), [e, wr] = ik(sh, tg, .275, .255, add(scl(up, -.7), fwd, -.55));
     const hd = norm(add(sub(wr, e), scl(up, .04)));
     boneMat(M, bi, J['sh' + n], J['el' + n], [0, 1, 0], sh, e, up); boneMat(M, bi + 1, J['el' + n], J['wr' + n], [0, 1, 0], e, wr, up); boneMat(M, bi + 2, J['wr' + n], J['ha' + n], [0, 1, 0], wr, add(wr, hd, .165), up);

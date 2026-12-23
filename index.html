@@ -35,6 +35,16 @@
   #pause p { text-align: center; }
   #pause small { display: block; margin-top: 8px; font-size: 16px; font-weight: 500; }
   .zen #hud { opacity: 0; }
+  kbd { display: inline-block; min-width: 25px; padding: 1px 7px; margin: 0 3px 0 0; font: inherit; font-size: 13px; font-weight: 600; text-align: center; border: 1px solid rgba(246, 239, 226, .55); border-radius: 5px; }
+  .keys span { display: inline-block; margin: 8px 20px 0 0; white-space: nowrap; }
+  #meter { position: fixed; left: clamp(16px, 2.6vw, 40px); bottom: clamp(14px, 3vh, 32px); opacity: 0; transition: opacity .8s; pointer-events: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(2, 20, 38, .6); }
+  #spd { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin-right: 5px; }
+  #meter i { display: block; width: 92px; height: 3px; margin-top: 2px; background: var(--foam); transform: scaleX(0); transform-origin: left; }
+  .play #meter { opacity: 1; }
+  #tip { position: fixed; left: 0; right: 0; bottom: 9vh; text-align: center; font-size: 16px; font-weight: 600; opacity: 0; pointer-events: none; text-shadow: 0 1px 12px rgba(2, 20, 38, .8); }
+  #tip span { margin: 0 11px; white-space: nowrap; }
+  #tip.on { animation: pop 3.4s cubic-bezier(.2, .9, .3, 1); }
+  @media (hover: none) { #tip { display: none; } }
   #by { position: fixed; right: clamp(20px, 5vw, 72px); bottom: clamp(24px, 7vh, 64px); font-size: 16px; text-shadow: 0 1px 3px rgba(2, 20, 38, .7), 0 1px 14px rgba(2, 20, 38, .7); transition: opacity .6s, visibility .6s; }
   #by a { color: inherit; font-weight: 700; text-underline-offset: 3px; padding: 12px 0; }
   .play #by { opacity: 0; visibility: hidden; }
@@ -48,12 +58,14 @@
   <p id="load">Building the sky</p>
   <div id="track"><div id="bar"></div></div>
   <p class="go">Press any key or tap to paddle in</p>
-  <p class="go keys">A D carve, W pump, S stall. Ride up off the lip to fly, then A D spin, W S flip, Space grab. Z is zen: no wipeouts, just waves.</p>
-  <p class="go touch">Hold to pump, drag sideways to carve and spin, drag up to grab, down to stall or backflip. Two fingers for zen.</p>
+  <p class="go keys"><span><kbd>A</kbd><kbd>D</kbd> carve</span><span><kbd>W</kbd> pump</span><span><kbd>S</kbd> slow, or slide in a turn</span><span><kbd>Space</kbd> hold and let go to jump</span><span><kbd>Z</kbd> zen, no wipeouts</span></p>
+  <p class="go touch">Hold to pump, drag sideways to carve and spin, up to jump and grab, down to slow or backflip. Two fingers for zen.</p>
 </div>
 <p id="by">Created by <a href="https://github.com/Aarya-Mhatre69" target="_blank" rel="noopener">Aarya Mhatre</a></p>
 <div id="hud"><div id="score">0</div><div id="best"></div></div>
+<div id="meter"><span id="spd">0</span>km/h<i id="pw"></i></div>
 <div id="pop" role="status"></div>
+<div id="tip"><span><kbd>A</kbd><kbd>D</kbd> spin</span><span><kbd>W</kbd><kbd>S</kbd> flip</span><span><kbd>Space</kbd> kickflip</span><span><kbd>E</kbd> grab</span></div>
 <div id="pause"><p>Paused<small>Any key to go on. Z for zen, M for music.</small></p></div>
 <script src="src/wave.js"></script>
 <script src="src/surfer.js"></script>
