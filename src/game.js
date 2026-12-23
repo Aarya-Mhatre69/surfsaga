@@ -45,14 +45,16 @@ const oceanMesh = grid(lin(560, -1, 1).map(k => 34 * Math.sinh(k * 5.4)), [...li
 const terrMesh = grid(lin(900, 0, 1), lin(220, 0, 1));
 const bodyD = buildBody(), boardD = buildBoard(), LAY = [[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 4, 28]];
 const bodyMesh = vao([[bodyD.data, 44, LAY]], bodyD.idx), boardMesh = vao([[boardD.data, 44, LAY]], boardD.idx);
-const mesh = d => vao([[d.data, 44, LAY]], d.idx), dolphinMesh = mesh(buildDolphin()), whaleMesh = mesh(buildWhale()), duckMesh = mesh(buildDuck());
+const mesh = d => vao([[d.data, 44, LAY]], d.idx), dolphinMesh = mesh(buildDolphin()), whaleMesh = mesh(buildWhale()), duckMesh = mesh(buildDuck()), bergMesh = [1, 2, 3, 4].map(i => mesh(buildBerg(i)));
+let spot = SPOTS[0], here = 0, want = 0, dim = false, baking = false;
+const BERGS = [[60, 128, 44, .95], [330, 300, 88, 1], [640, 110, 30, .8], [900, 360, 120, .8], [1180, 140, 52, 1.05], [1520, 420, 130, .9], [1800, 118, 36, .9], [2120, 250, 84, .95], [2440, 400, 125, .75], [2720, 135, 48, 1.1], [3020, 320, 96, .9], [3330, 112, 32, 1], [3640, 230, 76, 1], [3960, 130, 42, .9], [4280, 390, 118, .85], [4600, 150, 58, 1], [4920, 260, 80, .8], [900, -330, 95, .8], [2500, -420, 115, .8], [4100, -300, 80, 1]].map(([x, z, s, h], i) => ({ x, z, s, h, a: i * 2.1, m: i % 4 }));
 // ---------- programs + static textures ----------
 const P = { ocean: prog(VS_OCEAN, FS_OCEAN), terr: prog(VS_TERR, FS_TERR), isle: prog(VS_ISLE, FS_ISLE), sky: prog(VS_FULL, FS_SKYDRAW), surf: prog(VS_SURF, FS_SURF), sh: prog(VS_SURF, FS_DEPTH), foam: prog(VS_FULL, FS_FOAM), part: prog(VS_PART, FS_PART), blur: prog(VS_FULL, FS_BLUR), down: prog(VS_FULL, FS_DOWN), up: prog(VS_FULL, FS_UP), fin: prog(VS_FULL, FS_FINAL) };
 const R = gl.REPEAT, tabT = tex(TQ, TB, 'rgba32f', { data: TAB });
 const waveT = target(1024, 1024, 'rgba16f', { mip: true, wrap: R, an: 8 }), noiseT = target(1024, 1024, 'rgba8', { mip: true, wrap: R, an: 8 });
 const hT = target(2048, 512, 'rgba16f'), bakeT = target(2048, 512, 'rgba8', { mip: true, an: 8 }), skyT = target(6144, 1024, 'rgba16f', { mip: true, wrap: R, wrapT: gl.CLAMP_TO_EDGE });
 tri(prog(VS_FULL, FS_WAVETEX), waveT, {}); mipgen(waveT); tri(prog(VS_FULL, FS_NOISETEX), noiseT, {}); mipgen(noiseT);
-tri(prog(VS_FULL, FS_HEIGHT), hT, {}); tri(prog(VS_FULL, FS_TERRBAKE), bakeT, { uH: hT, uL: SUN }); mipgen(bakeT);
+tri(prog(VS_FULL, FS_HEIGHT), hT, {});
 let foamA = target(2048, 2048, 'rgba16f', { wrap: R }), foamB = target(2048, 2048, 'rgba16f', { wrap: R });
 const shD = tex(1024, 1024, 'depth'), shF = fbo(null, shD);
 // ---------- particles ----------
@@ -66,7 +68,7 @@ function stepParticles(dt) {
     const o = i * 16; if (pa[o + 7] <= 0) continue; pa[o + 7] -= dt; if (pa[o + 7] <= 0) continue;
     const dr = Math.exp(-pa[o + 12] * dt), ty = pa[o + 9], wy = pa[o + 1] > 1.5 ? 2.2 : 0; pa[o + 4] *= dr; pa[o + 5] = (pa[o + 5] - wy * (1 - ty)) * dr + wy * (1 - ty) - 9.8 * pa[o + 13] * dt; pa[o + 6] = (pa[o + 6] + 5.5) * dr - 5.5;
     pa[o] += pa[o + 4] * dt; pa[o + 1] += pa[o + 5] * dt; pa[o + 2] += pa[o + 6] * dt; pa[o + 3] += pa[o + 11] * dt; if (pa[o + 1] < -1) { pa[o + 7] = 0; continue; }
-    const f = pa[o + 7] / pa[o + 8], al = pa[o + 14] * Math.min(1, (1 - f) * 9) * Math.min(1, f * (ty ? 3 : 1.5)), k = pn++ * 10;
+    const f = pa[o + 7] / pa[o + 8], al = pa[o + 14] * Math.min(1, (1 - f) * 9) * Math.min(1, f * (ty ? 3 : 1.5)) * (ty ? 1 : sstep(1.5, 6.5, Math.hypot(pa[o] - C.e[0], pa[o + 1] - C.e[1], pa[o + 2] - C.e[2]))), k = pn++ * 10;   // mist thins out right by the lens
     inst[k] = pa[o]; inst[k + 1] = pa[o + 1]; inst[k + 2] = pa[o + 2]; inst[k + 3] = pa[o + 3]; inst[k + 4] = pa[o + 4]; inst[k + 5] = pa[o + 5]; inst[k + 6] = pa[o + 6]; inst[k + 7] = al; inst[k + 8] = pa[o + 10]; inst[k + 9] = ty;
   }
 }
@@ -149,7 +151,7 @@ function step(dt) {
       if (!fun.zen && (Math.abs(wrapA(S.spin)) > 1.25 || Math.abs(wrapA(S.flip)) > 1.15 || (S.kick && S.kick < .7) || W.b(S.x) > 1.2)) return wipe();
       if (S.kick) { S.kick = 0; S.kicks++; }
       const clean = Math.abs(wrapA(S.spin)) < .22 && Math.abs(wrapA(S.flip)) < .22;
-      S.q = clamp(T.q, qi(6.5), .96); W.frame(S.x, S.q, F); S.vx = dot(S.v, F.tx); S.vd = Math.max(dot(S.v, F.td), 4); S.phi = Math.atan2(S.vd + FLOW, S.vx || .1); S.mode = 'ride'; const hit = clamp(-dot(S.v, F.n) / 13, .25, 1); S.land = hit; S.crV += 6 * hit; S.shake = hit; S.jw = I.jump; S.wet = Math.min(1, S.wet + .5 * hit); burst(S.p, 12 + 26 * hit | 0, 3 + 3 * hit); audio.splash(.3 + .4 * hit); if (fun.duck) audio.quack();
+      S.q = clamp(T.q, qi(6.5), .96); W.frame(S.x, S.q, F); S.vx = dot(S.v, F.tx); S.vd = Math.max(dot(S.v, F.td), 4); S.phi = Math.atan2(S.vd + FLOW, S.vx || .1); S.mode = 'ride'; const hit = clamp(-dot(S.v, F.n) / 13, .25, 1); S.land = hit; S.crV += 6 * hit; S.shake = hit; punch(-1.5 * hit); S.jw = I.jump; S.wet = Math.min(1, S.wet + .5 * hit); burst(S.p, 12 + 26 * hit | 0, 3 + 3 * hit); audio.splash(.3 + .4 * hit); if (fun.duck) audio.quack();
       const sp = Math.round(Math.abs(S.spin) / 6.2831853) * 360, fr = Math.round(S.flip / 6.2831853), fl = Math.abs(fr), side = fr > 0 ? 'backflip' : 'frontflip';
       let nm = sp && fl ? `${fr > 0 ? 'Rodeo' : 'Misty'} ${sp}` : sp ? sp + '' : fl ? (fl > 1 ? 'Double ' + side : side[0].toUpperCase() + side.slice(1)) : '', pts = 250 + S.airT * 260 + sp * 2.2 + fl * 900 + (sp && fl ? 800 : 0) + S.grabT * 250 + S.kicks * 700; if (S.hop && !sp && !fl && !S.kicks && S.grabT < .35) { S.spin = wrapA(S.spin); S.flip = wrapA(S.flip); S.wy = S.wf = 0; return; }
       if (S.kicks) { const k = S.kicks > 1 ? (S.kicks > 2 ? 'triple' : 'double') + ' kickflip' : 'kickflip'; nm = nm ? nm + ' ' + k : k[0].toUpperCase() + k.slice(1); }
@@ -169,7 +171,7 @@ function popUp(c, b, i) {                              // release the jump key: 
   if (i < 10.5 && S.vd < -1.5 && b < .75) { launch(b, c); return true; }
   const v = S.v; launch(b, c, true); S.v = add(add(v, F.n, 2.2 + 2.2 * c), [0, 1, 0], 4.2 + 4.3 * c); return true;
 }
-function launch(b, c = 0, hop = false) { const held = input(); Object.assign(S, { mode: 'air', airT: 0, hop, noW: !!held.go, noS: !!held.slow, grabT: 0, spin: 0, flip: 0, wy: 0, wf: 0, kick: 0, kicks: 0, slide: 0, crV: S.crV - 7 }); fun.over = 0; fun.barrelAir = fun.sinceTube < 3; fun.withPod = false; const v = S.v, up = clamp(-S.vd * .98 + 1.5, 7, 15.5) + 3 * c; if (!hop) S.v = [v[0] * .86, up, 3.1 + b * 5]; S.p[1] += .15; burst(S.p, hop ? 9 : 22, hop ? 3 : 4.5); audio.splash(hop ? .2 : .4); tip(); if (!hop && (++pod.airs % 3 === 1 || fun.podLove > 0)) flyPod(); }
+function launch(b, c = 0, hop = false) { const held = input(); Object.assign(S, { mode: 'air', airT: 0, hop, noW: !!held.go, noS: !!held.slow, grabT: 0, spin: 0, flip: 0, wy: 0, wf: 0, kick: 0, kicks: 0, slide: 0, crV: S.crV - 7 }); punch(hop ? .5 : 1.3); fun.over = 0; fun.barrelAir = fun.sinceTube < 3; fun.withPod = false; const v = S.v, up = clamp(-S.vd * .98 + 1.5, 7, 15.5) + 3 * c; if (!hop) S.v = [v[0] * .86, up, 3.1 + b * 5]; S.p[1] += .15; burst(S.p, hop ? 9 : 22, hop ? 3 : 4.5); audio.splash(hop ? .2 : .4); tip(); if (!hop && (++pod.airs % 3 === 1 || fun.podLove > 0)) flyPod(); }
 let tips = 0; function tip() { if (auto.on || tips >= 3) return; tips++; hud.tip.classList.remove('on'); void hud.tip.offsetWidth; hud.tip.classList.add('on'); }
 // ---------- sea life ----------
 const pod = { d: [], airs: 0, next: 9, leaps: 0 }, whale = { on: false, next: 26, p: [0, 0, 0], v: [0, 0, 0], t: 0, dir: 1 };
@@ -197,20 +199,31 @@ function stepLife(dt) {
 }
 const beast = (p, f, roll, s = 1) => { let l = norm(cross([0, 1, 0], f)), u = cross(f, l); const c = Math.cos(roll), k = Math.sin(roll), l2 = add(scl(l, c), u, k); u = add(scl(u, c), l, -k); l = l2; return new Float32Array([l[0] * s, l[1] * s, l[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, f[0] * s, f[1] * s, f[2] * s, 0, p[0], p[1], p[2], 1]); };
 // ---------- camera ----------
+// Filmed by hand: the shot glides between a few framings, zooms with what happens, and never sits quite still.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, SHOTS = [[0, 0, 0, 0], [-.8, -.40, .25, .15], [2.7, .25, .6, -.27], [1.3, 1.0, -.3, -.06]];   // back, up, side, zoom
+const shot = { now: [0, 0, 0, 0], i: 0, t: 7, kick: 0, kv: 0, slow: 0, o: [0, 0, 0], a: [0, 0], roll: 0, c: 0, tilt: 0 };
+const punch = v => { if (!calm) shot.kv += v; }, wob = (n, f) => { const x = shot.c * f; return Math.sin(x * 6.283 + n * 1.7) * .5 + Math.sin(x * 9.87 + n * 4.1) * .3 + Math.sin(x * 15.1 + n * 7.7) * .2; };
+function film(real) {
+  shot.c += real; if ((shot.t -= real) < 0) { shot.t = rnd(6, 10); shot.i = (shot.i + 1 + (Math.random() * (SHOTS.length - 1) | 0)) % SHOTS.length; }
+  const want = calm || S.mode !== 'ride' || inBarrel > .3 || S.charge > 0 || S.slide > .3 ? SHOTS[0] : SHOTS[shot.i], a = 1 - Math.exp(-1.1 * real); shot.now = shot.now.map((v, i) => v + (want[i] - v) * a);
+  shot.kv += (-shot.kick * 55 - shot.kv * 9) * real; shot.kick += shot.kv * real; shot.slow += (clamp((1 - fun.slow) / .64, 0, 1) - shot.slow) * (1 - Math.exp(-6 * real));
+  const h = calm ? 0 : .5 + .5 * sstep(8, 26, S.speed), z = C.fov; shot.o = [.075 * h * wob(1, .21), .05 * h * wob(2, .33) + .010 * h * wob(3, 1.7), .075 * h * wob(4, .17)];
+  shot.a = [z * h * (.013 * wob(5, .24) + .0032 * wob(6, .95) + .0008 * wob(7, 2.6)), z * h * (.008 * wob(8, .3) + .0024 * wob(9, 1.1) + .0007 * wob(10, 2.9))]; shot.roll = h * (.011 * wob(11, .3) + .0025 * wob(12, 1.2));
+}
 const C = { e: [8, 9, 24], d: [-1, 0, 0], l: [0, 5, 10], fov: 1.02, roll: 0 }; let prevVP = null, camFix = null;
-function camera(dt) {
+function camera(dt, real = dt) { film(real);
   if (camFix) { C.e = camFix.e; C.l = camFix.l; C.fov = camFix.fov || 1.02; C.roll = 0; return; }
   let d = norm(add(S.v, S.fwd, 5)); d = norm([d[0], clamp(d[1], -.42, .34), d[2] * .8]); if (S.mode === 'air') d = norm([d[0] || .1, 0, -.42]);
   C.d = norm(lerp3(C.d, d, 1 - Math.exp(-(S.mode === 'air' ? 1.6 : 2.6) * dt)));
-  const back = S.mode === 'air' ? (S.hop ? 5.6 : 7.2) : mix(4.3, 4.0, inBarrel) + clamp(S.speed - 14, 0, 14) * .05, side = mix(1.35, .3, inBarrel);
-  let e = add(S.p, C.d, -back); e = add(e, S.up, mix(1.2, .5, inBarrel)); e[1] += mix(1.05, .6, inBarrel) - S.land * .5; e[2] += side; if (S.mode === 'ride' && inBarrel < .5) { e[2] = Math.max(e[2], S.p[2] + 1.35); e[1] = Math.min(e[1], S.p[1] + 3.6); }
+  const back = S.mode === 'air' ? (S.hop ? 5.6 : 7.2) : mix(4.3, 4.0, inBarrel) + clamp(S.speed - 14, 0, 14) * .05 + shot.now[0] - (calm ? 0 : .5 * S.charge + 1.7 * shot.slow * (S.mode === 'air')), side = mix(1.35, .3, inBarrel) + shot.now[2];
+  let e = add(S.p, C.d, -back); e = add(e, S.up, mix(1.2, .5, inBarrel)); e[1] += mix(1.05, .6, inBarrel) + shot.now[1] - S.land * .5; e[2] += side; if (S.mode === 'ride' && inBarrel < .5) { e[2] = Math.max(e[2], S.p[2] + 1.35); e[1] = Math.min(e[1], S.p[1] + 3.6); }
   C.e = lerp3(C.e, e, 1 - Math.exp(-7.5 * dt)); C.e[0] += (S.v[0] * .86) * dt;
   for (let i = 0; i < 2; i++) { const n = W.nearest(C.e[0], C.e[1], C.e[2]), m = mix(1.35, .9, inBarrel); if (n.d < m && C.e[2] > -8) C.e = add(C.e, n.n, Math.min(m - n.d, 6)); }
   C.e[1] = Math.max(C.e[1], 1.3 + W.swell(C.e[0], C.e[2])); const L = add(add(S.p, C.d, mix(8, 7, inBarrel)), [0, 1, 0], mix(1.5, .9, inBarrel)); C.l = lerp3(C.l, L, 1 - Math.exp(-10 * dt)); C.l[0] += S.v[0] * .9 * dt;
-  { const o = sub(C.e, S.p), m = S.mode === 'air' ? 11.5 : 8.6; if (len(o) > m) C.e = add(S.p, norm(o), m); }           // never lose the surfer, even on a hard reversal
-  { const D = len(sub(C.l, C.e)), a = norm(sub(C.l, C.e)), s = norm(sub(add(S.p, [0, .8, 0]), C.e)), an = Math.acos(clamp(dot(a, s), -1, 1)), mx = .36; if (an > mx) C.l = add(C.e, norm(lerp3(s, a, mx / an)), D); }
-  C.fov += (.98 + clamp(S.speed - 13, 0, 14) * .017 + inBarrel * .16 - C.fov) * (1 - Math.exp(-2 * dt)); C.roll += (-S.steer * .15 * (S.mode === 'ride') - C.roll) * (1 - Math.exp(-4 * dt));
-  const sh = S.shake * .16 + (S.mode === 'ride' ? clamp(S.speed - 17, 0, 12) * .0016 : 0); if (sh > .001) { C.e[1] += Math.sin(W.t * 47) * sh * .5; C.e[0] += Math.sin(W.t * 39 + 1) * sh * .3; }
+  { const o = sub(C.e, S.p), m = S.mode === 'air' ? 11.5 : 8.6 + Math.max(0, shot.now[0]); if (len(o) > m) C.e = add(S.p, norm(o), m); }           // never lose the surfer, even on a hard reversal
+  { const D = len(sub(C.l, C.e)), a = norm(sub(C.l, C.e)), s = norm(sub(add(S.p, [0, .8, 0]), C.e)), an = Math.acos(clamp(dot(a, s), -1, 1)), mx = .36 * clamp(C.fov, .5, 1) * mix(1, .4, shot.slow); if (an > mx) C.l = add(C.e, norm(lerp3(s, a, mx / an)), D); }
+  { const w = S.mode === 'wipe' ? .66 : .96 + clamp(S.speed - 13, 0, 14) * .020 + inBarrel * .16 + shot.now[3] - (calm ? 0 : .20 * S.charge + .50 * shot.slow); C.fov += (w - C.fov) * (1 - Math.exp(-(S.charge > 0 || shot.slow > .1 ? 5 : 2) * real)); } C.roll += (-S.steer * .15 * (S.mode === 'ride') - C.roll) * (1 - Math.exp(-4 * dt));
+  const sh = calm ? 0 : S.shake * .16 + (S.mode === 'ride' ? clamp(S.speed - 17, 0, 12) * .0016 : 0); if (sh > .001) { C.e[1] += Math.sin(W.t * 47) * sh * .5; C.e[0] += Math.sin(W.t * 39 + 1) * sh * .3; }
 }
 // ---------- sound (all synthesised) ----------
 const audio = {
@@ -261,10 +274,12 @@ const bones = new Float32Array(256); let prevW = null;
 function boardM() { let u = S.up, f = norm(add(S.fwd, u, -dot(S.fwd, u))), l = cross(u, f); const ro = (a, b, t) => [add(scl(a, Math.cos(t)), b, Math.sin(t)), add(scl(b, Math.cos(t)), a, -Math.sin(t))];[u, l] = ro(u, l, -S.lean); [f, l] = ro(f, l, -S.spin);[u, f] = ro(u, f, -S.flip); const p = add(S.p, u, S.mode === 'ride' ? .01 + .07 * Math.abs(S.lean) : 0); return new Float32Array([...l, 0, ...u, 0, ...f, 0, ...p, 1]); }
 let titleShift = 1;
 function render(dt) {
-  const z = norm(sub(C.e, C.l)); let x = norm(cross([Math.sin(C.roll), Math.cos(C.roll), 0], z)); if (Math.abs(z[1]) < .98) x = norm(cross(norm(add([0, 1, 0], norm(cross([0, 1, 0], z)), Math.sin(C.roll))), z)); const y = cross(z, x), as = T.w / T.h, NEAR = .2, FAR = 14000;
-  const PM = persp(C.fov, as, NEAR, FAR); titleShift += ((playing || camFix ? 0 : 1) - titleShift) * (1 - Math.exp(-3 * dt)); PM[as > 1 ? 8 : 9] -= .42 * titleShift;   // lens shift keeps the surfer clear of the title
-  const VP = mul(PM, view(C.e, x, y, z)), IVP = inv(VP), PV = prevVP || VP;
-  const com = { uT: W.t, uXL: W.xl, uXR: W.xr, uH0: H0, uFlow: FLOW, uCam: C.e, uL: SUN, uTab: tabT, uSky: skyT, uVP: VP, uNoise: noiseT, uWave: waveT };
+  const eye = camFix ? C.e : add(C.e, shot.o), roll = C.roll + (camFix ? 0 : shot.roll); let z = norm(sub(eye, C.l)); if (!camFix) { const s = norm(cross([0, 1, 0], z)); z = norm(add(add(z, s, shot.a[0]), [0, 1, 0], shot.a[1])); }
+  if (!camFix && S.mode !== 'wipe') { const s = norm(cross([0, 1, 0], z)), u = cross(z, s), q = sub(add(S.p, S.up, -.25), eye), a = Math.atan2(dot(q, u), -dot(q, z)), e = -a - clamp(C.fov, .42, 1.45) * .41; shot.tilt += (Math.max(0, e) - shot.tilt) * (1 - Math.exp(-14 * dt)); z = norm(add(scl(z, Math.cos(shot.tilt)), u, Math.sin(shot.tilt))); }   // the whole board stays in the picture
+  let x = norm(cross([Math.sin(roll), Math.cos(roll), 0], z)); if (Math.abs(z[1]) < .98) x = norm(cross(norm(add([0, 1, 0], norm(cross([0, 1, 0], z)), Math.sin(roll))), z)); const y = cross(z, x), as = T.w / T.h, NEAR = .2, FAR = 14000;
+  const PM = persp(clamp(C.fov + (camFix ? 0 : shot.kick), .42, 1.45), as, NEAR, FAR); titleShift += ((playing || camFix ? 0 : 1) - titleShift) * (1 - Math.exp(-3 * dt)); PM[as > 1 ? 8 : 9] -= .42 * titleShift;   // lens shift keeps the surfer clear of the title
+  const VP = mul(PM, view(eye, x, y, z)), IVP = inv(VP), PV = prevVP || VP;
+  const com = { uT: W.t, uXL: W.xl, uXR: W.xr, uH0: H0, uFlow: FLOW, uCam: eye, uL: SUN, uTab: tabT, uSky: skyT, uVP: VP, uNoise: noiseT, uWave: waveT, uSC: spot.SC, uPA: spot.PA, uDe: spot.De, uMi: spot.Mi, uTe: spot.Te, uFx: spot.fx };
   gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
   // foam field: stamp the board's track into water space
   const w = [S.x, S.mode === 'ride' ? W.pos(S.x, S.q, _p)[3] + W.t * FLOW : (prevW ? prevW[1] : 0)], on = S.mode === 'ride', pw = prevW && Math.hypot(prevW[0] - w[0], prevW[1] - w[1]) < 8 ? prevW : w;
@@ -281,6 +296,8 @@ function render(dt) {
   { const draw = (m, M, bend) => { use(P.surf, { uUnder: 0, uSkin: 0, uM: M, uBend: bend }); gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); };
     for (const d of pod.d) if (d.out && !d.done) draw(dolphinMesh, beast(d.p, d.f, .25 * Math.sin(d.t * 3 + d.k * 40), 1.2), .1 + .1 * Math.sin(d.t * 7));
     if (whale.on) { const w = whale, a = mix(1.25, -.15, sstep(.7, 3, w.t)); draw(whaleMesh, beast(w.p, norm([w.dir * Math.cos(a), Math.sin(a), .1]), w.dir * sstep(.6, 2.8, w.t) * 2.2), -.006); } }
+  if (spot.bergs) for (const b of BERGS) { const x = b.x + 5200 * Math.round((C.e[0] - b.x) / 5200), k = b.s * sstep(2600, 2150, Math.abs(x - C.e[0])), c = Math.cos(b.a) * k, s = Math.sin(b.a) * k; if (k < 1) continue;
+    use(P.surf, { uUnder: 0, uSkin: 0, uBend: 0, uM: new Float32Array([c, 0, -s, 0, 0, k * b.h, 0, 0, s, 0, c, 0, x, -1 + .5 * Math.sin(W.t * .4 + b.a), b.z, 1]) }); const m = bergMesh[b.m]; gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
   use(P.ocean, { ...com, uFoam: foamA, uPW: w }); gl.bindVertexArray(oceanMesh.v); gl.drawElements(gl.TRIANGLES, oceanMesh.n, gl.UNSIGNED_INT, 0);
   const off = [C.e[0] - 420 * Math.sin(C.e[0] / 3600), 0, 772]; use(P.terr, { ...com, uH: hT, uBake: bakeT, uOff: off }); gl.bindVertexArray(terrMesh.v); gl.drawElements(gl.TRIANGLES, terrMesh.n, gl.UNSIGNED_INT, 0);
   use(P.isle, com); gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 4 * 96 * 6);
@@ -290,31 +307,47 @@ function render(dt) {
   tri(P.blur, T.blur, { uC: T.hdr, uDepth: T.depth, uIVP: IVP, uPVP: PV, uK: dt > 0 ? clamp(.34 / 60 / dt, .14, .6) : 0, uDtF: dt, uFl: FLOW });
   let src = T.blur; T.bl.forEach((b, i) => { tri(P.down, b, { uC: src, uFirst: i ? 0 : 1 }); src = b; }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = T.bl.length - 1; i > 0; i--) tri(P.up, T.bl[i - 1], { uC: T.bl[i] }); gl.disable(gl.BLEND);
   const s = add(C.e, SUN, 1000), cw = VP[3] * s[0] + VP[7] * s[1] + VP[11] * s[2] + VP[15], sx = (VP[0] * s[0] + VP[4] * s[1] + VP[8] * s[2] + VP[12]) / cw * .5 + .5, sy = (VP[1] * s[0] + VP[5] * s[1] + VP[9] * s[2] + VP[13]) / cw * .5 + .5, k = cw > 0 ? 1 - sstep(.5, 1.2, Math.max(Math.abs(sx - .5), Math.abs(sy - .5))) : 0;
-  tri(P.fin, null, { uC: T.blur, uBloom: T.bl[0], uRay: T.bl[1], uSun: [sx, sy, k], uT: W.t, uWet: S.wet, uAsp: as, uFade: fade }); prevVP = VP;
+  tri(P.fin, null, { uC: T.blur, uBloom: T.bl[0], uRay: T.bl[1], uSun: [sx, sy, k], uT: W.t, uWet: S.wet, uAsp: as, uFade: fade, uExp: spot.exp }); prevVP = VP; dbg.vp = VP;
 }
 // ---------- interface ----------
 const $ = i => document.getElementById(i), hud = { pop: $('pop'), score: $('score'), best: $('best'), tip: $('tip'), spd: $('spd'), pw: $('pw') }; let fade = 0, last = 0, ms = 16, perfT = 0;
 function begin() { if (playing || !ready) return; playing = true; auto.on = false; document.body.classList.add('play'); audio.start(); S.score = 0; if (S.mode !== 'ride') respawn(); secT = 14; secSide = 0; }
 function setPause(p) { paused = p; S.charge = 0; K.Space = 0; if (p) keepBest(); document.body.classList.toggle('paused', p); audio.upd(); }
-addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey) return; if (!playing && (e.code === 'Tab' || e.target.closest?.('#by'))) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (playing) setPause(!paused); return; } if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyM') { audio.music(); return; } if (e.code === 'KeyZ') { if (paused) setPause(false); setZen(!fun.zen); if (!playing) begin(); return; } if (/^(Alt|Control|Meta|Shift|Caps)/.test(e.code) && (paused || !playing)) return; if (paused || !playing) { if (paused) setPause(false); else begin(); if (e.code !== 'Space') K[e.code] = 1; } else K[e.code] = 1; secret(e.code); });
+addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey) return; if ((!playing || paused) && (e.code === 'Tab' || e.target.closest?.('#by, #spots') && /^(Enter|Space)$/.test(e.code))) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (playing) setPause(!paused); return; } if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (/^Digit[1-4]$/.test(e.code)) { goSpot(e.code[5] - 1); return; } if (dim || baking || (paused && fade < .8)) return; if (e.code === 'KeyM') { audio.music(); return; } if (e.code === 'KeyZ') { if (paused) setPause(false); setZen(!fun.zen); if (!playing) begin(); return; } if (/^(Alt|Control|Meta|Shift|Caps)/.test(e.code) && (paused || !playing)) return; if (paused || !playing) { if (paused) setPause(false); else begin(); if (e.code !== 'Space') K[e.code] = 1; } else K[e.code] = 1; secret(e.code); });
 addEventListener('keyup', e => { K[e.code] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; K.sx = undefined; if (playing && !paused && !dbg.hold) setPause(true); });
-cv.addEventListener('pointerdown', e => { if (paused) setPause(false); if (!playing) begin(); if (!playing) return; if (!e.isPrimary) return setZen(!fun.zen); cv.setPointerCapture(e.pointerId); K.sx = e.clientX; K.sy = e.clientY; K.hold = 1; K.tap = S.mode === 'air' ? 1 : 0; });
+$('hold').onclick = e => { if (playing) setPause(true); e.currentTarget.blur(); };
+addEventListener('hashchange', () => { const h = location.hash.slice(1), i = SPOTS.findIndex(s => s.id === h); if (i >= 0) goSpot(i); else if (Object.hasOwn(CODES, h)) CODES[h](); });
+cv.addEventListener('pointerdown', e => { if (dim || baking || (paused && fade < .8)) return; if (paused) setPause(false); if (!playing) begin(); if (!playing) return; if (!e.isPrimary) return setZen(!fun.zen); cv.setPointerCapture(e.pointerId); K.sx = e.clientX; K.sy = e.clientY; K.hold = 1; K.tap = S.mode === 'air' ? 1 : 0; });
 cv.addEventListener('pointermove', e => { if (K.sx === undefined || !e.isPrimary) return; K.tx = clamp((e.clientX - K.sx) / 90, -1, 1); const up = K.sy - e.clientY; K.up = up > 55 ? 1 : 0; if (!K.up) K.upUsed = 0; K.KeyS = up < -60 ? 1 : 0; K.hold = K.KeyS ? 0 : 1; });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { if (!e.isPrimary) return; K.sx = undefined; K.tx = 0; K.hold = K.tap = K.KeyS = K.up = K.upUsed = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPause(true); });
 let ready = false, carry = 0;
 function tick(real) {
-  const turn = Math.abs(S.spin) + Math.abs(S.flip), hang = S.mode === 'air' && S.airT > .3 && S.v[1] < 3.2 && S.v[1] > -4.5 && (turn > 4 || fun.withPod);
-  fun.slow += ((hang ? .36 : 1) - fun.slow) * (1 - Math.exp(-(hang ? 9 : 5) * real)); const dt = real * fun.slow; carry += dt; let n = 0; while (carry >= 1 / 120 && n++ < 8) { step(1 / 120); carry -= 1 / 120; } if (n >= 8) carry = 0; ambientSpray(dt, S.x); stepParticles(dt); camera(dt); return dt; }
+  const turn = Math.abs(S.spin) + Math.abs(S.flip), hang = S.mode === 'air' && S.airT > .3 && S.v[1] < 3.2 && S.v[1] > -4.5 && timeLeft() > .6 && (turn > 4 || fun.withPod || S.kicks + S.kick > .3); fun.tubeT = inBarrel > .75 ? (fun.tubeT || 0) + real : inBarrel < .1 ? 0 : fun.tubeT; const deep = S.mode === 'ride' && fun.tubeT > .1 && fun.tubeT < 1.5, to = hang ? .36 : deep ? .5 : 1;
+  fun.slow += (to - fun.slow) * (1 - Math.exp(-(to < 1 ? 9 : 5) * real)); const dt = real * fun.slow; carry += dt; let n = 0; while (carry >= 1 / 120 && n++ < 8) { step(1 / 120); carry -= 1 / 120; } if (n >= 8) carry = 0; if (carry > 1e-4) { step(carry); carry = 0; }   /* the remainder too, or slow motion stutters */ ambientSpray(dt, S.x); stepParticles(dt); camera(dt, real); return dt; }
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (raw > .5 || raw <= 0) return; const dt = Math.min(raw, 1 / 20); if (paused || dbg.hold) return; resize(); fade = Math.min(1, fade + dt * .9); render(tick(dt)); audio.upd();
+  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (raw > .5 || raw <= 0) return; const dt = Math.min(raw, 1 / 20); if (baking || dbg.hold) return; const still = paused && !dim && fade >= 1; if (still) return; resize(); fade = dim ? Math.max(0, fade - dt * 3.5) : Math.min(1, fade + dt * (paused ? 2.5 : .9)); render(paused ? 0 : tick(dt)); audio.upd(); if (paused) return;
   ms = ms * .95 + raw * 1000 * .05; perfT += raw; if (perfT > 2.5) { perfT = 0; if (ms > 21 && scale > .6) { scale = Math.max(.6, scale - .12); resize(); } else if (ms < 12 && scale < 1) { scale = Math.min(1, scale + .06); resize(); } }
   hud.score.textContent = S.score.toLocaleString('en-IN'); hud.spd.textContent = Math.round(S.speed * 3.6); hud.pw.style.transform = `scaleX(${S.charge.toFixed(3)})`; hud.best.textContent = S.best ? 'Best ' + S.best.toLocaleString('en-IN') : '';
 }
-const dbg = { hold: false, fun, pod, whale, CODES, setZen, callPod, audio, tick, render, begin, S, W, C, K, auto, get ms() { return ms; }, get scale() { return scale; }, setScale(s) { scale = s; resize(); }, get pn() { return pn; }, advance(t) { for (let i = 0; i < t * 60; i++) tick(1 / 60); }, cam(e, l, fov) { camFix = e ? { e, l, fov } : null; prevVP = null; }, draw(n = 3) { resize(); fade = 1; for (let i = 0; i < n; i++) render(tick(1 / 60)); gl.finish(); } };
+const dbg = { hold: false, goSpot, shot, get spot() { return SPOTS[here].id; }, get baking() { return baking; }, fun, pod, whale, CODES, setZen, callPod, audio, tick, render, begin, S, W, C, K, auto, get ms() { return ms; }, get scale() { return scale; }, setScale(s) { scale = s; resize(); }, get pn() { return pn; }, advance(t) { for (let i = 0; i < t * 60; i++) tick(1 / 60); }, cam(e, l, fov) { camFix = e ? { e, l, fov } : null; prevVP = null; }, draw(n = 3) { resize(); fade = 1; for (let i = 0; i < n; i++) render(tick(1 / 60)); gl.finish(); } };
 if (location.hash === '#debug') window.surf = dbg; else if (CODES[location.hash.slice(1)]) CODES[location.hash.slice(1)]();   // secrets work as links too
-(async () => {   // the cloudscape is ray-marched once at start-up, in tiles so the GPU never stalls
-  const p = prog(VS_FULL, FS_SKY), n = 48, frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); }); gl.enable(gl.SCISSOR_TEST);
-  for (let i = 0; i < n; i++) { gl.enable(gl.SCISSOR_TEST); gl.scissor(i * skyT.w / n, 0, skyT.w / n, skyT.h); tri(p, skyT, { uL: SUN }); gl.disable(gl.SCISSOR_TEST); $('bar').style.transform = `scaleX(${(i + 1) / n})`; if (i % 2) await frame(); }
-  mipgen(skyT); resize(); respawn(); C.e = add(S.p, [9, 4, 4]); for (let i = 0; i < 200; i++) tick(1 / 60); ready = true; document.body.classList.add('ready'); last = performance.now(); requestAnimationFrame(loop);
+// ---------- spots ----------
+const skyP = prog(VS_FULL, FS_SKY), bakeP = prog(VS_FULL, FS_TERRBAKE), frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
+async function light(i, seen) {   // the cloudscape is ray-marched once per spot, in tiles so the GPU never stalls
+  spot = SPOTS[i]; norm(spot.sun).forEach((v, k) => SUN[k] = v); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); tri(bakeP, bakeT, { uH: hT, uL: SUN }); mipgen(bakeT);
+  const n = 48, u = { uL: SUN, uZen: spot.zen, uMid: spot.mid, uHa: spot.ha, uHb: spot.hb, uGl: spot.gl, uCS: spot.cs, uCA: spot.ca, uCov: spot.cov, uAur: spot.aur };
+  for (let k = 0; k < n; k++) { gl.enable(gl.SCISSOR_TEST); gl.scissor(k * skyT.w / n, 0, skyT.w / n, skyT.h); tri(skyP, skyT, u); gl.disable(gl.SCISSOR_TEST); seen && seen((k + 1) / n); if (k % 2) await frame(); }
+  mipgen(skyT);
+}
+const mark = () => [...$('spots').children].forEach((b, i) => b.setAttribute('aria-pressed', i === want));
+async function goSpot(i) {
+  if (!ready || !SPOTS[i] || i === want) return; if (playing && !paused && !dbg.hold) setPause(true); want = i; mark(); if (SPOTS.some(s => '#' + s.id === location.hash)) history.replaceState(null, '', '#' + SPOTS[i].id); try { localStorage.surfsagaSpot = SPOTS[i].id; } catch { } if (dim || baking) return;
+  while (here !== want) { dim = true; for (let k = 0; k < 40 && fade > 0 && !dbg.hold; k++) await frame(); baking = true; here = want; await light(here); baking = dim = false; prevVP = null; last = performance.now(); fade = 0; }
+}
+SPOTS.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.name; b.onclick = e => { goSpot(i); if (e.detail) b.blur(); }; $('spots').append(b); });
+(async () => {
+  let id = location.hash.slice(1); try { if (!SPOTS.some(s => s.id === id)) id = localStorage.surfsagaSpot; } catch { } want = here = Math.max(0, SPOTS.findIndex(s => s.id === id)); mark();
+  await light(here, k => $('bar').style.transform = `scaleX(${k})`);
+  resize(); respawn(); C.e = add(S.p, [9, 4, 4]); for (let i = 0; i < 200; i++) tick(1 / 60); ready = true; document.body.classList.add('ready'); last = performance.now(); requestAnimationFrame(loop);
 })();

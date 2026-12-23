@@ -10,6 +10,17 @@
 
 There is no game engine and there are no asset files. The wave, sky, cliffs, surfer, dolphins, whale, sound and music are all made by code when the page opens.
 
+## Four spots
+
+| Key | Spot | What you get |
+| --- | --- | --- |
+| 1 | Emerald Bay | Teal water, green cliffs, midday sun |
+| 2 | Last Light | A low sun and a purple sky |
+| 3 | Aurora Night | Northern lights on the water, and a wake that glows |
+| 4 | Iceberg Bay | Snow, ice and a wetsuit |
+
+Pick one on the start screen, or pause to switch (there is a pause button on phones). Links work too, like `#aurora`.
+
 ## Controls
 
 | Key | On the wave | In the air |
@@ -26,13 +37,14 @@ Let go of everything and the board settles back down the line. Hold a jump into 
 | --- | --- |
 | Z | Zen mode: no wipeouts, no score, just waves |
 | M | Music on or off |
+| 1 to 4 | Change spot, which also pauses |
 | P or Esc | Pause |
 
-**On a phone:** hold to pump and drag sideways to carve and spin. Drag up to jump, and keep holding up to grab. Drag down to slow or backflip. Tap with two fingers for zen mode.
+**On a phone:** hold to pump and drag sideways to carve and spin. Drag up to jump, keep holding up to grab, and tap in the air for a kickflip. Drag down to slow or backflip. Tap with two fingers for zen mode.
 
 ## Trick shots
 
-- **Slow motion** starts at the top of a big spin or flip.
+- **Slow motion** starts at the top of a big spin, flip or kickflip, and for a moment as you enter the barrel. The camera zooms in with it.
 - **Kickflips** stack: fit in two or three before you land. Land mid flip and you fall.
 - **Rodeo and Misty** are a spin and a flip in the same air.
 - **Over the barrel**: fly over a part of the wave that is already breaking.
@@ -71,7 +83,7 @@ flowchart LR
   B --> D[Surfer, spray and foam trail]
   C --> E[Scene]
   D --> E
-  F[Sky and cliffs, built once at load] --> E
+  F[Sky and cliffs, built once for each spot] --> E
   E --> G[Motion blur, bloom, sun rays]
   B --> H[Sound and music]
 ```
@@ -82,7 +94,8 @@ The wave is one drawn cross-section that changes from open face to barrel to whi
 | --- | --- |
 | `src/wave.js` | The shape of the wave |
 | `src/surfer.js` | The surfer's body, board and poses |
-| `src/life.js` | Dolphins, whale and duck |
+| `src/life.js` | Dolphins, whale, duck and icebergs |
+| `src/spots.js` | The light and colours of the four spots |
 | `src/shaders.js` | Water, foam, sky, cliffs, spray and camera effects |
 | `src/game.js` | Physics, tricks, camera, sound and drawing |
 

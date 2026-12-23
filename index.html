@@ -32,6 +32,8 @@
   @keyframes pop { 0% { opacity: 0; transform: translateY(14px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
   #pause { position: fixed; inset: 0; display: none; place-items: center; background: rgba(3, 20, 36, .45); font-size: 28px; font-weight: 700; pointer-events: none; }
   .paused #pause { display: grid; }
+  #pause .touch { display: none; }
+  @media (hover: none) { #pause .keys { display: none; } #pause .touch { display: block; } }
   #pause p { text-align: center; }
   #pause small { display: block; margin-top: 8px; font-size: 16px; font-weight: 500; }
   .zen #hud { opacity: 0; }
@@ -45,6 +47,16 @@
   #tip span { margin: 0 11px; white-space: nowrap; }
   #tip.on { animation: pop 3.4s cubic-bezier(.2, .9, .3, 1); }
   @media (hover: none) { #tip { display: none; } }
+  #spots { position: fixed; z-index: 2; left: clamp(20px, 5vw, 72px); top: clamp(16px, 4.4vh, 36px); display: flex; flex-wrap: wrap; gap: 0 26px; transition: opacity .5s, visibility .5s; }
+  #spots button { all: unset; cursor: pointer; padding: 10px 0; font-size: 17px; font-weight: 600; opacity: .72; text-shadow: 0 1px 3px rgba(2, 20, 38, .7), 0 1px 14px rgba(2, 20, 38, .7); border-bottom: 2px solid transparent; }
+  #spots button:hover { opacity: 1; }
+  #spots button[aria-pressed=true] { opacity: 1; font-weight: 700; border-color: var(--foam); }
+  #spots button:focus-visible { outline: 2px solid var(--foam); outline-offset: 4px; }
+  body:not(.ready) #spots, .play:not(.paused) #spots { opacity: 0; visibility: hidden; }
+  .paused canvas { cursor: pointer; }
+  #hold { all: unset; position: fixed; z-index: 2; left: 10px; top: 10px; width: 48px; height: 48px; display: none; background: linear-gradient(var(--foam), var(--foam)) 17px 15px / 4px 18px no-repeat, linear-gradient(var(--foam), var(--foam)) 27px 15px / 4px 18px no-repeat; opacity: .85; filter: drop-shadow(0 1px 6px rgba(2, 20, 38, .7)); }
+  @media (hover: none) { .play:not(.paused) #hold { display: block; } }
+  @media (max-width: 860px) { #spots { top: 58px; gap: 0 20px; } #spots button { font-size: 16px; } }
   #by { position: fixed; right: clamp(20px, 5vw, 72px); bottom: clamp(24px, 7vh, 64px); font-size: 16px; text-shadow: 0 1px 3px rgba(2, 20, 38, .7), 0 1px 14px rgba(2, 20, 38, .7); transition: opacity .6s, visibility .6s; }
   #by a { color: inherit; font-weight: 700; text-underline-offset: 3px; padding: 12px 0; }
   .play #by { opacity: 0; visibility: hidden; }
@@ -62,14 +74,17 @@
   <p class="go touch">Hold to pump, drag sideways to carve and spin, up to jump and grab, down to slow or backflip. Two fingers for zen.</p>
 </div>
 <p id="by">Created by <a href="https://github.com/Aarya-Mhatre69" target="_blank" rel="noopener">Aarya Mhatre</a></p>
+<nav id="spots" aria-label="Surf spot"></nav>
+<button id="hold" type="button" aria-label="Pause"></button>
 <div id="hud"><div id="score">0</div><div id="best"></div></div>
 <div id="meter"><span id="spd">0</span>km/h<i id="pw"></i></div>
 <div id="pop" role="status"></div>
 <div id="tip"><span><kbd>A</kbd><kbd>D</kbd> spin</span><span><kbd>W</kbd><kbd>S</kbd> flip</span><span><kbd>Space</kbd> kickflip</span><span><kbd>E</kbd> grab</span></div>
-<div id="pause"><p>Paused<small>Any key to go on. Z for zen, M for music.</small></p></div>
+<div id="pause"><p>Paused<small class="keys">Any key to go on. 1 to 4 changes the spot, Z for zen, M for music.</small><small class="touch">Tap to go on, or pick a spot above.</small></p></div>
 <script src="src/wave.js"></script>
 <script src="src/surfer.js"></script>
 <script src="src/life.js"></script>
+<script src="src/spots.js"></script>
 <script src="src/shaders.js"></script>
 <script src="src/game.js"></script>
 </body>

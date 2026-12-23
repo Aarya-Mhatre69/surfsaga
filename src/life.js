@@ -37,3 +37,17 @@ function buildDuck() {                       // stands in for the board: the dec
   L.ball([0, .45, 1.07], [.17, .05, .17], 9); for (const s of [-1, 1]) { L.ball([s * .17, .6, .945], [.05, .06, .04], 10, 10); L.ball([s * .47, -.12, -.12], [.1, .17, .46], 8); }
   return L.done();
 }
+// An iceberg: a few overlapping blocks. Each starts as a box and is cut by random planes, so every face is truly flat and every edge is sharp.
+function buildBerg(seed) {
+  let k = seed * .6180339 % 1; const R = () => { k = Math.sin(k * 127.1 + 4.1) * 43758.5453; k -= Math.floor(k); return k; }, V = [];
+  for (let b = 0; b < 5; b++) {
+    const w = b ? .3 + R() * .4 : .62, h = b ? .25 + R() * .5 : 1, c = b ? [(R() - .5) * 1.5, 0, (R() - .5) * .9] : [0, 0, 0], P = [[1, 0, 0, .95], [-1, 0, 0, .95], [0, 0, 1, .95], [0, 0, -1, .95], [0, -1, 0, .3], [0, 1, 0, 1]];
+    for (let i = 0; i < 11; i++) { const a = i * 2.4 + R() * 1.2, y = i < 3 ? .6 + R() * .35 : R() * .7 - .08, r = Math.sqrt(1 - y * y); P.push([r * Math.cos(a), y, r * Math.sin(a), .60 + R() * .32]); }
+    P.forEach((p, i) => {
+      const n = p.slice(0, 3), t = norm(cross(n, Math.abs(n[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), u = cross(n, t); let f = [[-3, -3], [3, -3], [3, 3], [-3, 3]].map(([x, y]) => add(add(scl(n, p[3]), t, x), u, y));
+      P.forEach((q, j) => { if (j === i) return; const d = v => v[0] * q[0] + v[1] * q[1] + v[2] * q[2] - q[3], o = []; f.forEach((v, m) => { const e = f[(m + 1) % f.length], x = d(v), y = d(e); if (x <= 0) o.push(v); if (x * y < 0) o.push(add(v, sub(e, v), x / (x - y))); }); f = o; });
+      const m = norm([n[0] / w, n[1] / h, n[2] / w]), at = v => [c[0] + v[0] * w, v[1] * h, c[2] + v[2] * w]; for (let j = 1; j < f.length - 1; j++) for (const v of [f[0], f[j], f[j + 1]]) V.push(...at(v), ...m, 11, 0, 0, 1, 1);
+    });
+  }
+  return { data: new Float32Array(V), idx: Uint32Array.from({ length: V.length / 11 }, (_, i) => i) };
+}
