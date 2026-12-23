@@ -35,6 +35,10 @@
   #pause p { text-align: center; }
   #pause small { display: block; margin-top: 8px; font-size: 16px; font-weight: 500; }
   .zen #hud { opacity: 0; }
+  #by { position: fixed; right: clamp(20px, 5vw, 72px); bottom: clamp(24px, 7vh, 64px); font-size: 16px; text-shadow: 0 1px 3px rgba(2, 20, 38, .7), 0 1px 14px rgba(2, 20, 38, .7); transition: opacity .6s, visibility .6s; }
+  #by a { color: inherit; font-weight: 700; text-underline-offset: 3px; padding: 12px 0; }
+  .play #by { opacity: 0; visibility: hidden; }
+  @media (max-width: 1180px) { #by { bottom: auto; top: clamp(18px, 4vh, 32px); right: 20px; font-size: 15px; } }
 </style>
 </head>
 <body>
@@ -47,6 +51,7 @@
   <p class="go keys">A D carve, W pump, S stall. Ride up off the lip to fly, then A D spin, W S flip, Space grab. Z is zen: no wipeouts, just waves.</p>
   <p class="go touch">Hold to pump, drag sideways to carve and spin, drag up to grab, down to stall or backflip. Two fingers for zen.</p>
 </div>
+<p id="by">Created by <a href="https://github.com/Aarya-Mhatre69" target="_blank" rel="noopener">Aarya Mhatre</a></p>
 <div id="hud"><div id="score">0</div><div id="best"></div></div>
 <div id="pop" role="status"></div>
 <div id="pause"><p>Paused<small>Any key to go on. Z for zen, M for music.</small></p></div>
