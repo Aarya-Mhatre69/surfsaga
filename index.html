@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SurfSaga</title>
+<meta name="description" content="SurfSaga is a big wave surfing game played in the browser. Carve a realistic teal wave, launch off the lip for spins, flips and grabs, and ride inside the barrel for points. Photoreal style with spray particles, sunlit water, green sea cliffs and clouds. Keyboard or touch. Also called a surf game or wave riding game.">
+<style>
+  :root { --foam: #f6efe2; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #04182a; color: var(--foam); font: 500 16px/1.4 "Avenir Next", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  .play canvas { cursor: none; }
+  #title { position: fixed; left: clamp(20px, 5vw, 72px); bottom: clamp(24px, 7vh, 64px); pointer-events: none; transition: opacity .6s; text-shadow: 0 1px 18px rgba(2, 20, 38, .55); }
+  #title { right: 20px; }
+  #title::before { content: ''; position: fixed; inset: 45% 0 0 0; z-index: -1; background: linear-gradient(to top right, rgba(3, 24, 44, .72), rgba(3, 24, 44, 0) 58%); }
+  h1 { font-size: clamp(52px, 10vw, 148px); line-height: .86; font-weight: 800; font-style: italic; letter-spacing: -.05em; }
+  #title p { margin-top: 18px; font-size: clamp(15px, 1.4vw, 19px); }
+  #title .keys { opacity: .86; margin-top: 4px; font-size: 15px; }
+  #title .touch { opacity: .86; margin-top: 4px; font-size: 15px; display: none; }
+  @media (hover: none) { #title .keys { display: none; } .ready #title .touch { display: block; } }
+  #track { width: 220px; height: 2px; margin-top: 20px; background: rgba(246, 239, 226, .25); overflow: hidden; }
+  #bar { height: 100%; background: var(--foam); transform: scaleX(0); transform-origin: left; transition: transform .1s linear; }
+  .ready #track, .ready #load, body:not(.ready) .go, .play #title { opacity: 0; }
+  .ready #track, .ready #load, body:not(.ready) .go { display: none; }
+  #hud { position: fixed; right: clamp(16px, 2.6vw, 40px); top: clamp(14px, 3vh, 32px); text-align: right; opacity: 0; transition: opacity .8s; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(2, 20, 38, .6); }
+  .play #hud { opacity: 1; }
+  #score { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  #best { font-size: 14px; margin-top: 6px; opacity: .85; }
+  #pop { position: fixed; left: 0; right: 0; top: 17vh; text-align: center; font-size: clamp(24px, 3vw, 40px); font-weight: 700; font-style: italic; letter-spacing: -.02em; opacity: 0; pointer-events: none; text-shadow: 0 2px 18px rgba(2, 20, 38, .6); }
+  #pop.on { animation: pop 1.9s cubic-bezier(.2, .9, .3, 1); }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(14px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  #pause { position: fixed; inset: 0; display: none; place-items: center; background: rgba(3, 20, 36, .45); font-size: 28px; font-weight: 700; pointer-events: none; }
+  .paused #pause { display: grid; }
+  #pause p { text-align: center; }
+  #pause small { display: block; margin-top: 8px; font-size: 16px; font-weight: 500; }
+  .zen #hud { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="SurfSaga, a big wave surfing game"></canvas>
+<div id="title">
+  <h1>SurfSaga</h1>
+  <p id="load">Building the sky</p>
+  <div id="track"><div id="bar"></div></div>
+  <p class="go">Press any key or tap to paddle in</p>
+  <p class="go keys">A D carve, W pump, S stall. Ride up off the lip to fly, then A D spin, W S flip, Space grab. Z is zen: no wipeouts, just waves.</p>
+  <p class="go touch">Hold to pump, drag sideways to carve and spin, drag up to grab, down to stall or backflip. Two fingers for zen.</p>
+</div>
+<div id="hud"><div id="score">0</div><div id="best"></div></div>
+<div id="pop" role="status"></div>
+<div id="pause"><p>Paused<small>Any key to go on. Z for zen, M for music.</small></p></div>
+<script src="src/wave.js"></script>
+<script src="src/surfer.js"></script>
+<script src="src/life.js"></script>
+<script src="src/shaders.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
